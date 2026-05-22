@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String              @id @default(cuid())
+  name      String
+  email     String              @unique
+  role      String              @default("operator")
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  movements InventoryMovement[]
+  labels    Label[]
+}
+
+model Family {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Warehouse {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  description String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  locations   Location[]
+  inventory   Inventory[]
+}
+
+model Location {
+  id          String      @id @default(cuid())
+  code        String
+  name        String
+  description String?
+  warehouseId String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  warehouse   Warehouse   @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  inventory   Inventory[]
+
+  @@unique([warehouseId, code])
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  description String
+  unitsPerPackage Int?
+  ean13       String?
+  dun14       String?
+  familyId    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  family      Family?     @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  inventory   Inventory[]
+  labels      Label[]
+}
+
+model Inventory {
+  id          String              @id @default(cuid())
+  productId   String
+  warehouseId String
+  locationId  String?
+  stock       Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  location    Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  movements   InventoryMovement[]
+
+  @@unique([productId, warehouseId, locationId])
+}
+
+model InventoryMovement {
+  id          String    @id @default(cuid())
+  inventoryId String
+  userId      String?
+  type        String
+  quantity    Int
+  previousQty Int
+  nextQty     Int
+  note        String?
+  createdAt   DateTime  @default(now())
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Label {
+  id          String   @id @default(cuid())
+  productId   String
+  userId      String?
+  warehouseId String?
+  locationId  String?
+  quantity    Int      @default(1)
+  template    String   @default("default")
+  printedAt   DateTime?
+  createdAt   DateTime @default(now())
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
